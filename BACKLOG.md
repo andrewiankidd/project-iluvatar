@@ -20,7 +20,7 @@ The standing rule: **nothing manual.** Start the bootstrap VM and everything els
 
 The detail is in each section below; this is only the list.
 
-- **Waiting on a person or hardware**: Plex's libraries (claimed 2026-11-23); Jellyfin's and Seerr's wizards; Bazarr's languages (Media). Hue pairing, the Matter devices, voice satellites, a Zigbee coordinator (Home Assistant). LiveSync in each vault (Obsidian). A mailbox, the phone app (Paperless). Retiring the GitLab VM runner. valar-51's NVMe ribbon.
+- **Waiting on a person or hardware**: Plex's libraries (claimed 2026-11-23); Jellyfin's and Seerr's wizards; Bazarr's languages (Media). Hue pairing, the Matter devices, voice satellites, a Zigbee coordinator (Home Assistant). LiveSync in each vault (Obsidian). A mailbox, the phone app (Paperless). Retiring the GitLab VM runner. valar-51's NVMe ribbon. Pairing the PS5 in the browser with the console.
 - **Security** (Security sweep): High: the pusher trusts any SSH host; any x86 machine joins arda; unverified `omnictl` with Omni's master key; the privileged, unpinned netboot builder. Medium: no TLS check to ainur or UniFi; LLDAP's Role over `arda-secrets`; CouchDB's admin on the internet; no login throttle on Dex or Paperless; kube-vip and CI privilege. More NetworkPolicies, now that arda enforces them (CouchDB, LLDAP, CI).
 - **Infrastructure**: VLANs (closes the first two High items; Tier 2). External Secrets Operator. Small fixes: k3s secrets encryption, Renovate, image checksums, the VM's dnsmasq, proxy-dhcp answering the Pis, one boot address. The lab CA re-issued with key usage. Secure Boot on arda. The netboot volumes on `local-path-kept` at the next ainur rebuild. A whole-lab DR drill and a LAN copy of the backups. ainur's SQLite datastore (watch).
 - **Metrics**: Plex and Jellyfin streams, a CI dashboard, UniFi's syslog.
@@ -149,6 +149,14 @@ Considered and set aside:
 - **Trade-off**: privileged `docker:dind` job pods, kept because every pipeline already uses it. A job is root on valinor-53, next to the games, and runs whatever any project holding the token pushes. Rootless BuildKit (or `docker buildx` with a remote rootless buildkitd in the namespace) would end that, at the cost of rewriting each pipeline's build steps.
 - **No build cache**: each job's image layers are an emptyDir, gone when it ends. The chart can use an S3 cache; an R2 bucket would do.
 - Jobs reserve 1 GiB and may use 4 GiB on a 16 GB machine Minecraft mostly fills; two Cypress jobs at once can push the games' pods towards eviction. Watch it in Goldilocks.
+
+### PS5 in the browser (built 2026-12-05)
+
+- **What**: `arda/ps5.yml`, play.kidd.network. LinuxServer.io's Selkies base image (a desktop streamed over a WebSocket, so it passes the tunnel and forward-auth like any page) running Orbit Play, a Remote Play client for a jailbroken PS5 with only local accounts (no PSN). Users-tier Dex login, on the tunnel for friends. Locked to the one app (`HARDEN_DESKTOP`, `HARDEN_OPENBOX`: no sudo, terminals, file transfer or window menus). The Intel GPU renders and encodes (VA-API H.264, zero copy). Egress: the internet, and on the LAN only the PS5's ports (Remote Play 9295-9304, helper 34179, loaders 8084 and 9021).
+- **Orbit Play** is fetched by a start script (ConfigMap `orbit-play-init`) into the volume, pinned to a version and checked against its SHA256SUMS. To upgrade, change `V` and `SHA`; the PS5 helper must be the same release (Replace helper on PS5).
+- **Checked**: Orbit Play running on valinor-53's UHD 630, the stream encoder on VA-API, 302 to Dex on the LAN and through Cloudflare, the PS5 ports reachable and SSH to the LAN dropped.
+- **Not yet checked**: pairing and a real stream (needs the jailbreak loaded); a browser gamepad reaching the PS5; the WebSocket through the tunnel for a whole session. If Remote Play's UDP doesn't come back through the pod's NAT, the fallback is `hostNetwork`.
+- **Limits**: one controller (Remote Play's); watchers can share the page. Orbit Play is tested on firmware 13.60 only, and newer games may want a newer system version.
 
 ### Obsidian (built 2026-11-19)
 
