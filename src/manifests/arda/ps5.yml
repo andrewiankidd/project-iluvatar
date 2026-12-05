@@ -1,0 +1,40 @@
+# PS5 in the browser, at play.kidd.network: a Linux desktop streamed to the
+# browser (LinuxServer.io's Selkies) running Orbit Play, a Remote Play client
+# for a jailbroken PS5 that needs no PSN account. Friends sign in (LLDAP's
+# users group, through Dex), plug a controller into their own computer, and
+# play the PS5 at home. One player at a time: Remote Play takes one controller.
+#
+# Pair it once: load the jailbreak on the PS5, open play.kidd.network, choose
+# Console setup, enter the PS5's address, Start helper on PS5, type the trust
+# code and Pair locally. The pairing lives in the volume (backed up nightly).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ps5
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: arda
+  source:
+    repoURL: https://github.com/andrewiankidd/project-iluvatar.git
+    targetRevision: main
+    path: src/manifests/arda/ps5
+  destination:
+    name: arda
+    namespace: ps5
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    # Keep retrying a failed sync: a fresh cluster has to come up on
+    # its own, and most failures are ordering (a CRD, webhook or
+    # Secret not there yet) that resolves itself.
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    automated:
+      prune: true
+      selfHeal: true

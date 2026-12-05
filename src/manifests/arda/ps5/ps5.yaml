@@ -1,0 +1,229 @@
+# PS5 Remote Play in the browser (../ps5.yml). One pod: the Selkies base
+# image (a desktop streamed over a WebSocket, so it passes the Cloudflare
+# tunnel and the Dex login as any page does) with Orbit Play as its only app.
+# Browser gamepads arrive as Xbox 360 pads; the Intel GPU encodes the stream.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: config
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+# Run at container start, as root, before the desktop: installs the pinned
+# Orbit Play release into the volume once (checked against its SHA256SUMS)
+# and makes it the session's app. To upgrade, change V and SHA.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orbit-play-init
+data:
+  10-orbit-play.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    V=0.8.1
+    SHA=4d347b192bae90e685499ac4c39cfeab3fe31d798c81d5ed6cd25e666513d4fb
+    D=/config/orbit-play/$V
+    if [ ! -x "$D/AppRun" ]; then
+      echo "orbit-play: installing $V"
+      T=$(mktemp -d)
+      curl -fsSL --retry 5 -o "$T/a" \
+        "https://github.com/saawant12/orbit-play-ps5/releases/download/v$V/OrbitPlay-$V-linux-x64.AppImage"
+      echo "$SHA  $T/a" | sha256sum -c -
+      chmod +x "$T/a"
+      (cd "$T" && ./a --appimage-extract >/dev/null)
+      rm -rf /config/orbit-play
+      mkdir -p /config/orbit-play
+      mv "$T/squashfs-root" "$D"
+      rm -rf "$T"
+      chown -R abc:abc /config/orbit-play
+    fi
+    # The window manager's launch script (Wayland and X11), rewritten each
+    # start so a new version takes over. Root's and read-only, as
+    # RESTART_APP leaves it: the session user can't change what runs.
+    for f in /config/.config/labwc/autostart /config/.config/openbox/autostart; do
+      mkdir -p "$(dirname "$f")"
+      rm -f "$f"
+      printf '#!/bin/bash\nexec %s/AppRun\n' "$D" > "$f"
+      chown root:root "$f"
+      chmod 755 "$f"
+    done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps5
+  labels:
+    app: ps5
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # one writer per volume
+  selector:
+    matchLabels:
+      app: ps5
+  template:
+    metadata:
+      labels:
+        app: ps5
+    spec:
+      # Root at start (s6 drops to abc, uid 1000, for the desktop): the
+      # baseline Pod Security level, not restricted.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: selkies
+          # debiantrixie, pinned: LinuxServer.io's base images have no latest tag.
+          image: ghcr.io/linuxserver/baseimage-selkies@sha256:a6358fc735908de98a673a832c80b359958cc54594d33b6f8d60adc6da71c8d7
+          env:
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: TZ, value: Europe/London }
+            - { name: TITLE, value: PS5 }
+            - { name: PIXELFLUX_WAYLAND, value: "true" }
+            # Locked down: whoever is signed in gets Orbit Play and nothing
+            # else. No sudo, terminals, file transfer or launcher; no window
+            # menus or close button; Orbit Play restarts if it exits.
+            - { name: HARDEN_DESKTOP, value: "true" }
+            - { name: HARDEN_OPENBOX, value: "true" }
+            - { name: NO_DECOR, value: "true" }
+            - { name: SELKIES_WM_MAXIMIZE, value: "true|locked" }
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            # The Intel GPU (../generic-device-plugin.yml): renders and
+            # encodes the stream (zero copy). Only nodes with i915 offer it.
+            limits: { memory: 4Gi, devic.es/dri: "1" }
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: init
+              mountPath: /custom-cont-init.d
+              readOnly: true
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: config
+        - name: init
+          configMap:
+            name: orbit-play-init
+            defaultMode: 0755
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps5
+spec:
+  selector:
+    app: ps5
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+# Only Traefik reaches it (the Dex login is in front of Traefik). Out, it
+# reaches the public internet (the Orbit Play download and update check) and,
+# on the home LAN, only the PS5's Remote Play, helper and payload-loader ports:
+# a signed-in friend can't use the session to probe the rest of the network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps5
+spec:
+  podSelector:
+    matchLabels:
+      app: ps5
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 3000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+    # The PS5, wherever DHCP puts it on the LAN: Remote Play (TCP and UDP
+    # 9295-9304, discovery included), Orbit Play's helper (34179), and the
+    # payload loaders it sends the helper through (Payload Manager 8084,
+    # ELF loader 9021).
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.0/24
+      ports:
+        - { protocol: TCP, port: 9295, endPort: 9304 }
+        - { protocol: UDP, port: 9295, endPort: 9304 }
+        - { protocol: TCP, port: 34179 }
+        - { protocol: TCP, port: 8084 }
+        - { protocol: TCP, port: 9021 }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ps5
+  annotations:
+    # Behind the users-tier Dex login (LLDAP's users and admins).
+    traefik.ingress.kubernetes.io/router.middlewares: oauth2-proxy-dex-users@kubernetescrd
+    # On the internet too, for friends away from home; the sign-in above
+    # guards it there as on the LAN.
+    kidd.network/tunnel: "true"
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/instance: admin
+    gethomepage.dev/instance.users: "true"
+    gethomepage.dev/group: Games
+    gethomepage.dev/name: PS5
+    gethomepage.dev/description: Play the PS5 in the browser, with your own controller
+    gethomepage.dev/icon: mdi-sony-playstation
+    gethomepage.dev/href: https://play.kidd.network
+    # Its pods are on arda, where ainur's Homepage can't look: no status badge.
+    gethomepage.dev/external: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: play.kidd.network
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ps5
+                port:
+                  name: http
