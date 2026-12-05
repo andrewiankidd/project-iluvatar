@@ -74,6 +74,12 @@ data:
       default upgrade;
       ''      close;
     }
+    # The page itself is never answered from a browser's cache: Selkies'
+    # 304 would hand back a copy from before the script was added (or from
+    # an older script). Its assets keep their caching; their names are hashed.
+    map $uri $page_inm  { "/" ""; default $http_if_none_match; }
+    map $uri $page_ims  { "/" ""; default $http_if_modified_since; }
+    map $uri $page_cc   { "/" "no-store"; default ""; }
     server {
       listen 8080;
       location = /kiddnet.js {
@@ -91,6 +97,9 @@ data:
         proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
         # Uncompressed, so the page can be edited on the way through.
         proxy_set_header Accept-Encoding "";
+        proxy_set_header If-None-Match $page_inm;
+        proxy_set_header If-Modified-Since $page_ims;
+        add_header Cache-Control $page_cc always;
         proxy_buffering off;
         proxy_read_timeout 1d;
         proxy_send_timeout 1d;
