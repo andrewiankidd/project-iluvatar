@@ -45,10 +45,14 @@ data:
     # The window manager's launch script (Wayland and X11), rewritten each
     # start so a new version takes over. Root's and read-only, as
     # RESTART_APP leaves it: the session user can't change what runs.
+    # --play skips the menu and streams the last-paired PS5. Closing the
+    # player quits Orbit Play and RESTART_APP brings it back, so it
+    # reconnects. If the PS5 can't be reached the window stays open and says
+    # why, with the menu (and pairing) behind it.
     for f in /config/.config/labwc/autostart /config/.config/openbox/autostart; do
       mkdir -p "$(dirname "$f")"
       rm -f "$f"
-      printf '#!/bin/bash\nexec %s/AppRun\n' "$D" > "$f"
+      printf '#!/bin/bash\nexec %s/AppRun --play\n' "$D" > "$f"
       chown root:root "$f"
       chmod 755 "$f"
     done
