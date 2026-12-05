@@ -48,7 +48,9 @@ data:
     # --play skips the menu and streams the last-paired PS5. Closing the
     # player quits Orbit Play and RESTART_APP brings it back, so it
     # reconnects. If the PS5 can't be reached the window stays open and says
-    # why, with the menu (and pairing) behind it.
+    # why, with the menu (and pairing) behind it. Right after a restart the
+    # PS5 can still be releasing the last session ("busy"): Start playing,
+    # already selected, gets in.
     for f in /config/.config/labwc/autostart /config/.config/openbox/autostart; do
       mkdir -p "$(dirname "$f")"
       rm -f "$f"
