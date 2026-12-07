@@ -58,6 +58,36 @@ data:
       chown root:root "$f"
       chmod 755 "$f"
     done
+    # Orbit Play's own window is a web page (QtWebEngine), and its renderer
+    # grows while a stream plays, about 300 MB an hour: after a long session
+    # it took the container past its memory limit and the stream went black.
+    # Checked every minute, as root: a renderer past 1 GiB is ended. The
+    # stream is a process of its own and plays on; the page behind it goes
+    # blank, and Orbit Play starts afresh once no stream is running (a --play
+    # stream ending restarts it anyway). Fresh, the renderer is ~150 MB.
+    cat > /usr/local/bin/orbit-play-watchdog <<'EOF'
+    #!/bin/bash
+    limit=$((1024 * 1024))   # KiB
+    renderer= stream= app=
+    while read -r pid age rss args; do
+      case "$args" in
+        *QtWebEngineProcess*--type=renderer*)
+          renderer=$pid
+          if [ "$rss" -gt "$limit" ]; then
+            echo "orbit-play-watchdog: page renderer at $((rss / 1024)) MiB, ending it"
+            kill "$pid"
+          fi ;;
+        */OrbitPlay\ --engine*) stream=$pid ;;
+        */OrbitPlay\ --play*) [ "$age" -gt 120 ] && app=$pid ;;
+      esac
+    done < <(ps -eo pid=,etimes=,rss=,args=)
+    if [ -n "$app" ] && [ -z "$renderer" ] && [ -z "$stream" ]; then
+      echo "orbit-play-watchdog: page gone and no stream, restarting Orbit Play"
+      kill "$app"
+    fi
+    EOF
+    chmod 755 /usr/local/bin/orbit-play-watchdog
+    echo '* * * * * /usr/local/bin/orbit-play-watchdog >/proc/1/fd/1 2>&1' | crontab -u root -
 ---
 # A small nginx in front of Selkies, there only to add one script to its page
 # (the web client is compiled into the Selkies binary, so there's no file to
