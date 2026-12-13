@@ -9,17 +9,21 @@ gitlabUrl: https://gitlab.com/
 runners:
   secret: gitlab-runner
   executor: kubernetes
-  # Each job's pod, in this namespace. Builds keep the VM's docker:dind way:
+  # Each job's pod, in this namespace. A job needs only
   #
   #   services: [docker:dind]
-  #   variables: { DOCKER_HOST: tcp://docker:2376, DOCKER_TLS_CERTDIR: /certs,
-  #                DOCKER_TLS_VERIFY: 1, DOCKER_CERT_PATH: /certs/client }
+  #
+  # and the runner sets the rest for every job (`environment` below), as the
+  # VM gave its jobs a Docker socket without asking: pipelines written for
+  # it, with no DOCKER_HOST of their own, otherwise look for
+  # /var/run/docker.sock and fail. A pipeline's own variables still win.
   #
   # The executor names each service in the pod's hosts, so `docker` is the
-  # dind container. dind writes its client certificates to /certs/client,
-  # shared here with the job; its image layers go in /var/lib/docker, a
-  # plain directory on the node, since overlayfs can't stack on the
-  # container's own.
+  # dind container. dind keeps TLS: it writes its client certificates to
+  # /certs/client, shared here with the job. Its image layers go in
+  # /var/lib/docker, a plain directory on the node (overlayfs can't stack on
+  # the container's own), gone with the pod: no daemon or cache outlives a
+  # job, so nothing piles up as it did on the VM.
   #
   # Why privileged dind rather than rootless BuildKit or kaniko: every
   # existing pipeline already uses docker:dind, and kaniko is archived. The
@@ -35,22 +39,38 @@ runners:
     [[runners]]
       # More than one poll open at once, or a job waits out the last one.
       request_concurrency = 2
+      environment = [
+        "DOCKER_HOST=tcp://docker:2376",
+        "DOCKER_TLS_CERTDIR=/certs",
+        "DOCKER_TLS_VERIFY=1",
+        "DOCKER_CERT_PATH=/certs/client",
+      ]
       [runners.kubernetes]
         namespace = "{{ .Release.Namespace }}"
         image = "alpine:latest"
         privileged = true
         poll_timeout = 600
-        # Next to Minecraft on one 16 GB machine: a job reserves a little,
-        # may use a lot, and is the first thing evicted when memory runs out.
+        # arda's machines have 16 GB each, with Minecraft and the rest on
+        # them: a job reserves a little, may use a lot, and is the first
+        # thing evicted when memory runs out. dind gets the most: a compose
+        # stack (MySQL, an API, frontends, Cypress) runs inside it, so its
+        # memory is the stack's. Its requests are enough that the scheduler
+        # puts the job where it fits (2026-12-13: 8-9 GB free on valinor-54
+        # to 56, valinor-53 nearly full).
         cpu_request = "500m"
         memory_request = "1Gi"
         memory_limit = "4Gi"
-        service_cpu_request = "250m"
-        service_memory_request = "256Mi"
-        service_memory_limit = "2Gi"
+        service_cpu_request = "1"
+        service_memory_request = "2Gi"
+        service_memory_limit = "8Gi"
         helper_memory_request = "64Mi"
         helper_memory_limit = "256Mi"
         memory_limit_overwrite_max_allowed = "8Gi"
+        service_memory_limit_overwrite_max_allowed = "10Gi"
+        # Disk: dind's layers and volumes, up to /var/lib/docker's limit below.
+        # Requested so a job lands on a machine with the room (each has
+        # 105-212 GB for pods).
+        service_ephemeral_storage_request = "10Gi"
         [runners.kubernetes.node_selector]
           "kubernetes.io/arch" = "amd64"
         # Selected by network-policy.yaml so CI job pods cannot reach cluster
@@ -65,12 +85,15 @@ runners:
         [[runners.kubernetes.volumes.empty_dir]]
           name = "docker-data"
           mount_path = "/var/lib/docker"
+          # Past this the job's pod is evicted, not the machine's disk filled.
+          size_limit = "20Gi"
 
 # At most six jobs at a time. A ceiling, not a reservation: idle, only the
 # runner's own small pod runs, and each job gets a pod of its own for as long
-# as it runs. Six at their 4 GB limit fit arda's spare memory (about 34 GB
-# free across its four 16 GB machines, 2026-11-23); the scheduler puts each
-# where there is room.
+# as it runs. A job requests about 3 GB (build and dind) and may use 12;
+# arda had about 34 GB free across its four 16 GB machines (2026-11-23).
+# The scheduler puts each where its requests fit; six jobs all at their
+# limits at once would get some evicted.
 concurrent: 6
 
 # No liveness probe. The chart's runs `gitlab-runner verify` against
