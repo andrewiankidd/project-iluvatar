@@ -45,16 +45,14 @@ data:
     # The window manager's launch script (Wayland and X11), rewritten each
     # start so a new version takes over. Root's and read-only, as
     # RESTART_APP leaves it: the session user can't change what runs.
-    # --play skips the menu and streams the last-paired PS5. Closing the
-    # player quits Orbit Play and RESTART_APP brings it back, so it
-    # reconnects. If the PS5 can't be reached the window stays open and says
-    # why, with the menu (and pairing) behind it. Right after a restart the
-    # PS5 can still be releasing the last session ("busy"): Start playing,
-    # already selected, gets in.
+    # Orbit Play opens on its menu and connects only when someone presses
+    # Start playing. No --play: that connected on every start, and Remote
+    # Play takes the PS5 from whoever is on it, so a pod restart kicked the
+    # player off the console in the living room.
     for f in /config/.config/labwc/autostart /config/.config/openbox/autostart; do
       mkdir -p "$(dirname "$f")"
       rm -f "$f"
-      printf '#!/bin/bash\nexec %s/AppRun --play\n' "$D" > "$f"
+      printf '#!/bin/bash\nexec %s/AppRun\n' "$D" > "$f"
       chown root:root "$f"
       chmod 755 "$f"
     done
@@ -63,8 +61,8 @@ data:
     # it took the container past its memory limit and the stream went black.
     # Checked every minute, as root: a renderer past 1 GiB is ended. The
     # stream is a process of its own and plays on; the page behind it goes
-    # blank, and Orbit Play starts afresh once no stream is running (a --play
-    # stream ending restarts it anyway). Fresh, the renderer is ~150 MB.
+    # blank, and Orbit Play starts afresh, on its menu, once no stream is
+    # running. Fresh, the renderer is ~150 MB.
     cat > /usr/local/bin/orbit-play-watchdog <<'EOF'
     #!/bin/bash
     limit=$((1024 * 1024))   # KiB
@@ -78,7 +76,7 @@ data:
             kill "$pid"
           fi ;;
         */OrbitPlay\ --engine*) stream=$pid ;;
-        */OrbitPlay\ --play*) [ "$age" -gt 120 ] && app=$pid ;;
+        */OrbitPlay) [ "$age" -gt 120 ] && app=$pid ;;
       esac
     done < <(ps -eo pid=,etimes=,rss=,args=)
     if [ -n "$app" ] && [ -z "$renderer" ] && [ -z "$stream" ]; then
