@@ -88,6 +88,9 @@ spec:
               value: "true"
             - name: OTEL_TRACES_EXPORTER
               value: none
+            # Its default is a debug line per request, and a trace dump.
+            - name: REGISTRY_LOG_LEVEL
+              value: info
           ports:
             - name: registry
               containerPort: 5000
