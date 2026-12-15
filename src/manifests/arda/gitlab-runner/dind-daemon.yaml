@@ -1,0 +1,27 @@
+# dockerd's own settings for each job's docker:dind service, mounted at
+# /etc/docker/daemon.json by values.yaml (into every container of the job's
+# pod; only dockerd reads it).
+#
+# MTU: arda's pod network is 1450 bytes (kube-router's overlay), but dockerd
+# gives its bridges 1500, so a container inside dind sends packets the pod
+# can't carry. Small replies get through; GitHub's TLS handshake doesn't, and
+# composer's downloads from api.github.com time out (2026-12-15, kibook-api:
+# curl error 28 on every zipball, while gitlab.com and Alpine's CDN answered).
+# `mtu` covers docker0 (plain `docker run`, image builds); the
+# default-network-opts covers networks dind creates, such as a compose
+# stack's own.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dind-daemon
+  namespace: gitlab-runner
+data:
+  daemon.json: |
+    {
+      "mtu": 1450,
+      "default-network-opts": {
+        "bridge": {
+          "com.docker.network.driver.mtu": "1450"
+        }
+      }
+    }

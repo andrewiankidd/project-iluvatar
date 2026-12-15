@@ -87,6 +87,12 @@ runners:
           mount_path = "/var/lib/docker"
           # Past this the job's pod is evicted, not the machine's disk filled.
           size_limit = "20Gi"
+        # dockerd's settings (gitlab-runner/dind-daemon.yaml): bridges at the
+        # pod network's MTU, or GitHub is unreachable from inside dind.
+        [[runners.kubernetes.volumes.config_map]]
+          name = "dind-daemon"
+          mount_path = "/etc/docker/daemon.json"
+          sub_path = "daemon.json"
 
 # At most six jobs at a time. A ceiling, not a reservation: idle, only the
 # runner's own small pod runs, and each job gets a pod of its own for as long

@@ -36,7 +36,7 @@ spec:
       targetRevision: main
       path: src/manifests/arda/gitlab-runner
       directory:
-        include: network-policy.yaml
+        include: '{network-policy.yaml,dind-daemon.yaml}'
   destination:
     name: arda
     namespace: gitlab-runner
