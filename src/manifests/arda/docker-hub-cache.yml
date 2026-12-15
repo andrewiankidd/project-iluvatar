@@ -1,0 +1,34 @@
+# A Docker Hub pull-through cache for arda's nodes and CI jobs, so pulls
+# stop running into Docker Hub's rate limit; see
+# docker-hub-cache/docker-hub-cache.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: docker-hub-cache
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: arda
+  source:
+    repoURL: https://github.com/andrewiankidd/project-iluvatar.git
+    targetRevision: main
+    path: src/manifests/arda/docker-hub-cache
+  destination:
+    name: arda
+    namespace: docker-hub-cache
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    # Keep retrying a failed sync: a fresh cluster has to come up on
+    # its own, and most failures are ordering (a CRD, webhook or
+    # Secret not there yet) that resolves itself.
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    automated:
+      prune: true
+      selfHeal: true

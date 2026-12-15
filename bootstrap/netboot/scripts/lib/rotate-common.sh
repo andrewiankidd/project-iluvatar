@@ -288,6 +288,7 @@ var_summary() {
     ARDA_GDRIVE_CLIENT_ID) echo "Google Drive OAuth client ID (arda volsync + backrest)" ;;
     ARDA_GDRIVE_CLIENT_SECRET) echo "Google Drive OAuth client secret (arda volsync + backrest)" ;;
     ARDA_GITLAB_RUNNER_TOKEN) echo "GitLab CI runner auth token glrt-... (arda gitlab-runner)" ;;
+    ARDA_DOCKERHUB_USER|ARDA_DOCKERHUB_TOKEN) echo "Docker Hub login for the pull-through cache (arda docker-hub-cache)" ;;
     ARDA_OBSIDIAN_PASSWORD) echo "Obsidian LiveSync CouchDB admin password (arda obsidian/couchdb; update clients too)" ;;
     ARDA_HOMEASSISTANT_PASSWORD) echo "Home Assistant 'admin' owner password (requires in-pod hass auth change_password)" ;;
     ARDA_HOMEASSISTANT_LATITUDE) echo "Home Assistant latitude (updated by homeassistant-setup CronJob)" ;;
@@ -361,6 +362,8 @@ var_arda_restarts() {
       echo "volsync-system/deployment/backrest" ;;
     ARDA_GITLAB_RUNNER_TOKEN)
       echo "gitlab-runner/deployment/gitlab-runner" ;;
+    ARDA_DOCKERHUB_USER|ARDA_DOCKERHUB_TOKEN)
+      echo "docker-hub-cache/deployment/docker-hub-cache" ;;
     ARDA_OBSIDIAN_PASSWORD)
       echo "obsidian/deployment/couchdb" ;;
     ARDA_PAPERLESS_SECRET_KEY|ARDA_PAPERLESS_SCANNER_PASSWORD)

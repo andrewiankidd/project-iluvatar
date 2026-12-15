@@ -53,6 +53,19 @@ patches:
           match: disk.transport == "sata"
       filesystem:
         type: xfs
+  # docker.io images through arda's own Docker Hub cache
+  # (src/manifests/arda/docker-hub-cache), logged in and shared, instead of
+  # anonymous pulls from this network, which Docker Hub rate-limits (429).
+  # Its fixed ClusterIP: containerd is outside cluster DNS, and kube-proxy
+  # answers ClusterIPs on the node. Falls back to Docker Hub whenever the
+  # cache doesn't answer, as on a new cluster before it's deployed.
+  - name: docker-hub-mirror
+    inline:
+      apiVersion: v1alpha1
+      kind: RegistryMirrorConfig
+      name: docker.io
+      endpoints:
+        - url: http://10.96.200.50:5000
 ---
 # The first machine. Both sets draw on the same machines and Omni doesn't
 # fill one before the other, so workers come from their own class

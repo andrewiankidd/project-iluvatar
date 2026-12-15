@@ -143,6 +143,14 @@ spec:
                   --from-literal=runner-token="$ARDA_GITLAB_RUNNER_TOKEN" \
                   --from-literal=runner-registration-token=
               fi
+              # The Docker Hub pull-through cache's login
+              # (src/manifests/arda/docker-hub-cache): a Docker Hub username and
+              # an access token. Without it the cache pulls anonymously.
+              if [ -n "${ARDA_DOCKERHUB_USER:-}" ] && [ -n "${ARDA_DOCKERHUB_TOKEN:-}" ]; then
+                put docker-hub-cache docker-hub \
+                  --from-literal=username="$ARDA_DOCKERHUB_USER" \
+                  --from-literal=password="$ARDA_DOCKERHUB_TOKEN"
+              fi
               # The Dex login in front of arda's sites (src/manifests/arda/oauth2-proxy.yml):
               # Dex's client secret, and the lab CA that dex.kidd.network's
               # certificate is from.

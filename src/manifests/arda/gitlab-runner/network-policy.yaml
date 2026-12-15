@@ -2,6 +2,8 @@
 # and the public internet (gitlab.com, package registries, container registries),
 # blocking lateral movement to arda's services and the home LAN. The runner
 # manager pod itself is not selected so it can still talk to the Kubernetes API.
+# The one cluster service they reach is the Docker Hub cache, dind's registry
+# mirror (dind-daemon.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -24,6 +26,15 @@ spec:
       ports:
         - { protocol: UDP, port: 53 }
         - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: docker-hub-cache
+          podSelector:
+            matchLabels:
+              app: docker-hub-cache
+      ports:
+        - { protocol: TCP, port: 5000 }
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

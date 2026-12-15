@@ -1,0 +1,164 @@
+# A Docker Hub pull-through cache (../docker-hub-cache.yml): CNCF
+# Distribution's registry in proxy mode. The first pull of an image comes
+# from Docker Hub, logged in as your account; every later one, from any node
+# or CI job, comes from here and doesn't count against Docker Hub's limit.
+# Cached images expire a week after they were last fetched.
+#
+# Who uses it:
+#   - every node's containerd, for docker.io images (the Omni cluster
+#     template's docker-hub-mirror patch), falling back to Docker Hub itself
+#     whenever this is down, so nothing depends on it, itself included;
+#   - each CI job's dind (gitlab-runner/dind-daemon.yaml).
+#
+# Both reach it at a fixed ClusterIP: containerd runs on the node, outside
+# cluster DNS, and kube-proxy answers ClusterIPs there too. Plain HTTP: the
+# address never leaves the cluster.
+#
+# The login is the docker-hub Secret (username, password: a Docker Hub
+# access token), from ARDA_DOCKERHUB_USER and ARDA_DOCKERHUB_TOKEN in the
+# bootstrap VM's .env, handed out by arda-bootstrap. Without it the cache
+# still works, pulling anonymously.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    # Copies of public images, fetched again on demand. Not worth a backup
+    # (kyverno-policies/volsync.yaml).
+    kidd.network/backup: "false"
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docker-hub-cache
+  labels:
+    app: docker-hub-cache
+spec:
+  replicas: 1
+  # One volume, mounted by one pod at a time.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: docker-hub-cache
+  template:
+    metadata:
+      labels:
+        app: docker-hub-cache
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: registry
+          # From GitHub's registry, not Docker Hub: the cache can't be the
+          # thing that waits on Docker Hub's limit.
+          image: ghcr.io/distribution/distribution:3.1.3
+          env:
+            - name: REGISTRY_PROXY_REMOTEURL
+              value: https://registry-1.docker.io
+            - name: REGISTRY_PROXY_TTL
+              value: 168h
+            - name: REGISTRY_PROXY_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: docker-hub
+                  key: username
+                  optional: true
+            - name: REGISTRY_PROXY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: docker-hub
+                  key: password
+                  optional: true
+            - name: REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY
+              value: /var/lib/registry
+            # Lets the proxy remove what has expired.
+            - name: REGISTRY_STORAGE_DELETE_ENABLED
+              value: "true"
+            - name: OTEL_TRACES_EXPORTER
+              value: none
+          ports:
+            - name: registry
+              containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: registry
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: cache
+              mountPath: /var/lib/registry
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docker-hub-cache
+spec:
+  selector:
+    app: docker-hub-cache
+  # Fixed: the Omni cluster template (docker-hub-mirror) and
+  # gitlab-runner/dind-daemon.yaml name this address. In the service range
+  # (10.96.0.0/12), well clear of where Kubernetes hands out addresses.
+  clusterIP: 10.96.200.50
+  ports:
+    - name: registry
+      port: 5000
+      targetPort: registry
+---
+# Out: Docker Hub (and DNS) only. In: open, as nodes reach it from their own
+# address rather than a pod's; a ClusterIP isn't reachable from the LAN.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: docker-hub-cache
+spec:
+  podSelector:
+    matchLabels:
+      app: docker-hub-cache
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+      ports:
+        - { protocol: TCP, port: 443 }

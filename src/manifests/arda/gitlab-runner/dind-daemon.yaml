@@ -10,6 +10,11 @@
 # `mtu` covers docker0 (plain `docker run`, image builds); the
 # default-network-opts covers networks dind creates, such as a compose
 # stack's own.
+#
+# registry-mirrors: docker.io pulls go through arda's Docker Hub cache
+# (src/manifests/arda/docker-hub-cache), logged in and shared by every job,
+# not anonymously from this network, which Docker Hub rate-limits (429).
+# dockerd falls back to Docker Hub itself when the cache doesn't answer.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -19,6 +24,7 @@ data:
   daemon.json: |
     {
       "mtu": 1450,
+      "registry-mirrors": ["http://10.96.200.50:5000"],
       "default-network-opts": {
         "bridge": {
           "com.docker.network.driver.mtu": "1450"
