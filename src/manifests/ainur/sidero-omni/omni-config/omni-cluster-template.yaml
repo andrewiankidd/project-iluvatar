@@ -62,20 +62,24 @@ machineClass:
   name: available
   size: 1
 patches:
-  # Workloads on the control plane too, so one machine is already a cluster
-  # and every node's SSD counts for Longhorn. Talos 1.14 dropped
-  # cluster.allowSchedulingOnControlPlanes: the NoSchedule taint lives in
-  # KubeNodeConfig now. Only here: a worker's config has no such taint, and
-  # deleting one that isn't there fails the whole config. (The control
-  # plane's exclude-from-external-load-balancers label stays; MetalLB
-  # ignores it, src/manifests/arda/metallb.yml.)
-  - name: schedule-on-control-plane
+  # The control plane takes workloads only when the workers can't: the
+  # scheduler goes by requests, not use, so with the taint gone Ollama and CI
+  # jobs landed here, ran it out of memory and stalled the API server
+  # (2026-12-15: every controller and Kyverno restarted, job pods refused).
+  # PreferNoSchedule, not NoSchedule: one machine is still a cluster on its
+  # own, DaemonSets (Longhorn's on this SSD, kube-router, MetalLB) need no
+  # toleration, and nothing here is evicted; it moves when it restarts.
+  # Talos 1.14 keeps the taint in KubeNodeConfig (cluster.
+  # allowSchedulingOnControlPlanes is gone); `value:Effect`, the value empty.
+  # Only here: a worker's config has no such taint. (The control plane's
+  # exclude-from-external-load-balancers label stays; MetalLB ignores it,
+  # src/manifests/arda/metallb.yml.)
+  - name: control-plane-last
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
       taints:
-        node-role.kubernetes.io/control-plane:
-          $patch: delete
+        node-role.kubernetes.io/control-plane: ":PreferNoSchedule"
 ---
 # Every machine after the first, so the cluster grows as machines join.
 kind: Workers

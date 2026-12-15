@@ -16,6 +16,18 @@ spec:
     repoURL: https://kyverno.github.io/kyverno
     chart: kyverno
     targetRevision: 3.9.2
+    helm:
+      valuesObject:
+        # Its webhooks fail closed: with the one admission pod down, the API
+        # server refuses every pod it would have checked (2026-12-15, CI jobs
+        # while valinor-53 stalled the API server and Kyverno restarted).
+        # Three, spread over the nodes by the chart's anti-affinity, and a
+        # drain keeps at least two. ~50 MiB each.
+        admissionController:
+          replicas: 3
+          podDisruptionBudget:
+            enabled: true
+            minAvailable: 2
   destination:
     name: arda
     namespace: kyverno
