@@ -1,0 +1,64 @@
+# gitlab-runner chart 0.94.3 on arda, second release (../gitlab-runner-kvm.yml):
+# the `kvm` runner, for jobs that boot an Android emulator.
+#
+# Its own runner in GitLab (kibook-mobile's project runner, tag kvm, untagged
+# jobs refused), so emulator jobs get pods sized for an emulator and ordinary
+# jobs never wait behind one. Same namespace and job label as the main
+# runner (values.yaml), so the same privileged Pod Security and the same
+# egress policy (network-policy.yaml: DNS and the public internet only).
+#
+# /dev/kvm: every arda machine is bare metal with VT-x, and Talos has KVM
+# built in, so /dev/kvm exists on all of them (checked 2026-12-19). A
+# privileged container sees the node's devices, so the job finds it with no
+# device plugin, and any node will do: nothing is pinned.
+gitlabUrl: https://gitlab.com/
+
+runners:
+  # runner-token from ARDA_GITLAB_KVM_RUNNER_TOKEN (arda-bootstrap).
+  secret: gitlab-runner-kvm
+  executor: kubernetes
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        namespace = "{{ .Release.Namespace }}"
+        image = "alpine:latest"
+        privileged = true
+        poll_timeout = 600
+        # The emulator takes 3 GB and four cores on its own, the Flutter
+        # build and test run beside it, and the SDK and system image are
+        # installed at run time (about 10 GB). Requested in full, so the job
+        # lands where it fits; arda's machines are 6-core, 16 GB.
+        cpu_request = "3"
+        memory_request = "6Gi"
+        memory_limit = "8Gi"
+        ephemeral_storage_request = "15Gi"
+        helper_memory_request = "64Mi"
+        helper_memory_limit = "256Mi"
+        [runners.kubernetes.node_selector]
+          "kubernetes.io/arch" = "amd64"
+        [runners.kubernetes.pod_labels]
+          "kidd.network/gitlab-job" = "true"
+
+# One emulator at a time: two would take most of a machine each.
+concurrent: 1
+
+# As values.yaml: the chart's probe spends gitlab.com's rate limit.
+livenessProbe:
+  enabled: false
+
+rbac:
+  create: true
+serviceAccount:
+  create: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+service:
+  enabled: true
