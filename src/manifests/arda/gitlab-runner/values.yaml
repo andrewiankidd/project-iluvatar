@@ -65,7 +65,16 @@ runners:
         service_memory_limit = "8Gi"
         helper_memory_request = "64Mi"
         helper_memory_limit = "256Mi"
-        memory_limit_overwrite_max_allowed = "8Gi"
+        # A job may ask for more in its own variables (KUBERNETES_MEMORY_LIMIT,
+        # KUBERNETES_MEMORY_REQUEST, KUBERNETES_CPU_REQUEST/LIMIT), up to
+        # these, so one heavy job gets room without every job reserving it.
+        # kibook-mobile's build_android (a Flutter release build: Gradle's
+        # 4 GB heap, the Kotlin daemon) asks for 8Gi: 6 was OOM-killed
+        # (2026-12-16 onwards, exit 137).
+        memory_limit_overwrite_max_allowed = "10Gi"
+        memory_request_overwrite_max_allowed = "8Gi"
+        cpu_request_overwrite_max_allowed = "4"
+        cpu_limit_overwrite_max_allowed = "4"
         service_memory_limit_overwrite_max_allowed = "10Gi"
         # Disk: dind's layers and volumes, up to /var/lib/docker's limit below.
         # Requested so a job lands on a machine with the room (each has
