@@ -8,7 +8,7 @@
 #   - a game port is reached at our public address, through the router's
 #     port forward (the router hairpins it back in).
 # What it can't see: our line from outside (it starts inside), and UDP:
-# Dragonwilds and Bedrock's UDP ports go unchecked.
+# Bedrock's UDP port goes unchecked.
 #
 # No list of hosts: the two ScrapeConfigs below find them, from the same
 # annotations that publish them.

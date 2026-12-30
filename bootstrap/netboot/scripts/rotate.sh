@@ -236,8 +236,7 @@ if [ "$CMD" = "all" ]; then
     AINUR_LLDAP_JWT_SECRET \
     ARDA_PAPERLESS_SECRET_KEY \
     ARDA_PAPERLESS_SCANNER_PASSWORD \
-    ARDA_OBSIDIAN_PASSWORD \
-    ARDA_DRAGONWILDS_ADMIN_PASSWORD
+    ARDA_OBSIDIAN_PASSWORD
 
   # --- TIER C (One-time confirmation) --------------------------------------
   rotate_key_group "C" "Stateful App Secrets (In-App DB / API Reconciliation)" \

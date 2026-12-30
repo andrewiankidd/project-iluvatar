@@ -1,4 +1,4 @@
-# Games (Grafana, Apps folder): the Minecraft servers' players and response, from each server's mc-monitor. Dragonwilds sends nothing.
+# Games (Grafana, Apps folder): the Minecraft servers' players and response, from each server's mc-monitor.
 # Written by hand from the metrics the apps send (each app's monitor);
 # Grafana loads it like any dashboard (the grafana_dashboard label).
 apiVersion: v1
@@ -14,7 +14,7 @@ data:
     {
       "uid": "games",
       "title": "Games",
-      "description": "the Minecraft servers' players and response, from each server's mc-monitor. Dragonwilds sends nothing.",
+      "description": "the Minecraft servers' players and response, from each server's mc-monitor.",
       "tags": [
         "apps"
       ],

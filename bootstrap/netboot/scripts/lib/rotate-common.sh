@@ -277,9 +277,6 @@ var_summary() {
     ARDA_UNIFI_URL) echo "UniFi OS console URL (ainur unifi CronJob)" ;;
     ARDA_MINECRAFT_WHITELIST) echo "Minecraft player UUID whitelist (arda minecraft servers)" ;;
     ARDA_MINECRAFT_BUILDERS) echo "Minecraft creative builder UUIDs (arda minecraft servers)" ;;
-    ARDA_DRAGONWILDS_OWNER_ID) echo "Dragonwilds owner player ID (arda dragonwilds)" ;;
-    ARDA_DRAGONWILDS_ADMIN_PASSWORD) echo "Dragonwilds server management password (arda dragonwilds)" ;;
-    ARDA_DRAGONWILDS_WORLD_PASSWORD) echo "Dragonwilds world join password (arda dragonwilds)" ;;
     ARDA_BACKUP_ACCESS_KEY_ID) echo "R2 backup access key ID (ainur omni/lldap backups; arda volsync + backrest)" ;;
     ARDA_BACKUP_SECRET_ACCESS_KEY) echo "R2 backup secret key (ainur omni/lldap backups; arda volsync + backrest)" ;;
     ARDA_BACKUP_ENDPOINT) echo "R2 S3 endpoint URL (ainur omni/lldap backups; arda volsync + backrest)" ;;
@@ -357,8 +354,6 @@ var_arda_restarts() {
       echo "external-dns/deployment/external-dns-lan" ;;
     ARDA_MINECRAFT_WHITELIST|ARDA_MINECRAFT_BUILDERS)
       echo "minecraft/label:app.kubernetes.io/name=minecraft" ;;
-    ARDA_DRAGONWILDS_OWNER_ID|ARDA_DRAGONWILDS_ADMIN_PASSWORD|ARDA_DRAGONWILDS_WORLD_PASSWORD)
-      echo "dragonwilds/deployment/dragonwilds" ;;
     ARDA_BACKUP_ACCESS_KEY_ID|ARDA_BACKUP_SECRET_ACCESS_KEY|ARDA_BACKUP_ENDPOINT|ARDA_GDRIVE_TOKEN|ARDA_GDRIVE_CLIENT_ID|ARDA_GDRIVE_CLIENT_SECRET|ARDA_VOLSYNC_PASSWORD)
       echo "volsync-system/deployment/backrest" ;;
     ARDA_GITLAB_RUNNER_TOKEN)

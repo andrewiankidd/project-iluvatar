@@ -128,14 +128,6 @@ spec:
                   --from-literal=whitelist="${ARDA_MINECRAFT_WHITELIST:-}" \
                   --from-literal=builders="${ARDA_MINECRAFT_BUILDERS:-}"
               fi
-              if [ -n "${ARDA_DRAGONWILDS_OWNER_ID:-}" ]; then
-                set -- --from-literal=owner-id="$ARDA_DRAGONWILDS_OWNER_ID" \
-                  --from-literal=admin-password="${ARDA_DRAGONWILDS_ADMIN_PASSWORD:-}"
-                if [ -n "${ARDA_DRAGONWILDS_WORLD_PASSWORD:-}" ]; then
-                  set -- "$@" --from-literal=world-password="$ARDA_DRAGONWILDS_WORLD_PASSWORD"
-                fi
-                put dragonwilds dragonwilds "$@"
-              fi
               # The GitLab runner (src/manifests/arda/gitlab-runner.yml): a glrt-
               # runner authentication token; the chart wants both keys.
               if [ -n "${ARDA_GITLAB_RUNNER_TOKEN:-}" ]; then
