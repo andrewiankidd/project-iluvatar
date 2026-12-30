@@ -10,7 +10,7 @@
 # /dev/kvm: every arda machine is bare metal with VT-x, and Talos has KVM
 # built in, so /dev/kvm exists on all of them (checked 2026-12-19). A
 # privileged container sees the node's devices, so the job finds it with no
-# device plugin, and any node will do: nothing is pinned.
+# device plugin, and any worker will do: nothing is pinned.
 gitlabUrl: https://gitlab.com/
 
 runners:
@@ -23,7 +23,7 @@ runners:
         namespace = "{{ .Release.Namespace }}"
         image = "alpine:latest"
         privileged = true
-        poll_timeout = 600
+        poll_timeout = 1800
         # The emulator takes 3 GB and four cores on its own, the Flutter
         # build and test run beside it, and the SDK and system image are
         # installed at run time (about 10 GB). Requested in full, so the job
@@ -36,6 +36,16 @@ runners:
         helper_memory_limit = "256Mi"
         [runners.kubernetes.node_selector]
           "kubernetes.io/arch" = "amd64"
+        # Never the control plane. Its PreferNoSchedule taint only steers: with
+        # the workers' requests full, two jobs landed on it, took its free
+        # memory from 6.9 GiB to 0.4 in seven minutes and stalled the API
+        # server, failing every job (2026-12-30). When the workers are full a
+        # job waits (poll_timeout) instead.
+        [runners.kubernetes.affinity.node_affinity.required_during_scheduling_ignored_during_execution]
+          [[runners.kubernetes.affinity.node_affinity.required_during_scheduling_ignored_during_execution.node_selector_terms]]
+            [[runners.kubernetes.affinity.node_affinity.required_during_scheduling_ignored_during_execution.node_selector_terms.match_expressions]]
+              key = "node-role.kubernetes.io/control-plane"
+              operator = "DoesNotExist"
         [runners.kubernetes.pod_labels]
           "kidd.network/gitlab-job" = "true"
 

@@ -49,7 +49,7 @@ runners:
         namespace = "{{ .Release.Namespace }}"
         image = "alpine:latest"
         privileged = true
-        poll_timeout = 600
+        poll_timeout = 1800
         # arda's machines have 16 GB each, with Minecraft and the rest on
         # them: a job reserves a little, may use a lot, and is the first
         # thing evicted when memory runs out. dind gets the most: a compose
@@ -82,6 +82,16 @@ runners:
         service_ephemeral_storage_request = "10Gi"
         [runners.kubernetes.node_selector]
           "kubernetes.io/arch" = "amd64"
+        # Never the control plane. Its PreferNoSchedule taint only steers: with
+        # the workers' requests full, two jobs landed on it, took its free
+        # memory from 6.9 GiB to 0.4 in seven minutes and stalled the API
+        # server, failing every job (2026-12-30). When the workers are full a
+        # job waits (poll_timeout) instead.
+        [runners.kubernetes.affinity.node_affinity.required_during_scheduling_ignored_during_execution]
+          [[runners.kubernetes.affinity.node_affinity.required_during_scheduling_ignored_during_execution.node_selector_terms]]
+            [[runners.kubernetes.affinity.node_affinity.required_during_scheduling_ignored_during_execution.node_selector_terms.match_expressions]]
+              key = "node-role.kubernetes.io/control-plane"
+              operator = "DoesNotExist"
         # Selected by network-policy.yaml so CI job pods cannot reach cluster
         # services or the home LAN (while the runner manager still reaches the
         # Kubernetes API).
