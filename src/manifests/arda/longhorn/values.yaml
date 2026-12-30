@@ -27,6 +27,21 @@ defaultSettings:
   # adding i915). By the time the instance manager goes, the workloads are
   # gone and their volumes detached. Worth revisiting with three nodes.
   nodeDrainPolicy: always-allow
+  # The control plane is tainted against workloads (the cluster template in
+  # src/manifests/ainur/sidero-omni/omni-config), but its SSD holds replicas:
+  # this is for the pods Longhorn makes itself (instance manager, engine
+  # image, CSI), longhornManager and longhornDriver below for the chart's.
+  # Longhorn applies a change only while no volume is attached; until then,
+  # pods already on the node simply stay.
+  taintToleration: "node-role.kubernetes.io/control-plane:NoSchedule"
+
+longhornManager:
+  tolerations: &control-plane
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+longhornDriver:
+  tolerations: *control-plane
 
 persistence:
   defaultClass: true

@@ -1,9 +1,8 @@
 # The Intel GPUs' use (the ProDesks' UHD 630, which Jellyfin and Plex
 # transcode on): onedr0p's intel-gpu-exporter, which runs intel_gpu_top and
 # serves its engines' busy %, frequency and power for Prometheus. On every x86
-# node: each ProDesk has the GPU, with i915 on all four since 2026-11-21
-# (BACKLOG.md, "Media"). Not kidd.network/gpu: that label only keeps the media
-# apps off the control plane, and its GPU is there too.
+# worker: each ProDesk has the GPU (BACKLOG.md, "Media"). Not the control
+# plane, whose taint keeps workloads off, so nothing there uses its GPU.
 #
 # Privileged: intel_gpu_top reads the GPU's counters through the kernel's
 # perf interface. This namespace already allows it (monitoring.yml).

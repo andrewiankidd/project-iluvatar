@@ -75,24 +75,24 @@ machineClass:
   name: available
   size: 1
 patches:
-  # The control plane takes workloads only when the workers can't: the
-  # scheduler goes by requests, not use, so with the taint gone Ollama and CI
-  # jobs landed here, ran it out of memory and stalled the API server
-  # (2026-12-15: every controller and Kyverno restarted, job pods refused).
-  # PreferNoSchedule, not NoSchedule: one machine is still a cluster on its
-  # own, DaemonSets (Longhorn's on this SSD, kube-router, MetalLB) need no
-  # toleration, and nothing here is evicted; it moves when it restarts.
+  # Nothing runs on the control plane but Kubernetes and the platform's own
+  # node services (kube-router, MetalLB, Longhorn, monitoring agents), which
+  # tolerate this. It is arda's only API server: workloads that landed here
+  # ran it out of memory and stalled the whole cluster twice (2026-12-15,
+  # and 2026-12-30 under PreferNoSchedule, which gives way whenever the
+  # workers' requests are full). So arda needs a worker to run anything; one
+  # machine alone is only a control plane. NoSchedule evicts nothing.
   # Talos 1.14 keeps the taint in KubeNodeConfig (cluster.
   # allowSchedulingOnControlPlanes is gone); `value:Effect`, the value empty.
   # Only here: a worker's config has no such taint. (The control plane's
   # exclude-from-external-load-balancers label stays; MetalLB ignores it,
   # src/manifests/arda/metallb.yml.)
-  - name: control-plane-last
+  - name: control-plane-only
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
       taints:
-        node-role.kubernetes.io/control-plane: ":PreferNoSchedule"
+        node-role.kubernetes.io/control-plane: ":NoSchedule"
 ---
 # Every machine after the first, so the cluster grows as machines join.
 kind: Workers

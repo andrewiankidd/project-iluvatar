@@ -18,7 +18,7 @@ spec:
         valuesObject:
           speaker:
             # Talos labels control planes exclude-from-external-load-balancers,
-            # and arda's control plane runs the workloads: announce from it too.
+            # but a one-worker arda still wants two announcers: use it too.
             ignoreExcludeLB: true
     - repoURL: https://github.com/andrewiankidd/project-iluvatar.git
       targetRevision: main
