@@ -46,8 +46,10 @@ spec:
               pw=$(esc "$RESTIC_PASSWORD")
               repos=
               if [ -n "$remote" ]; then
-                for ns in $(rclone lsf --dirs-only "$remote" | tr -d /); do
-                  for vol in $(rclone lsf --dirs-only "$remote/$ns" | tr -d /); do
+                # sort -u: Drive allows two folders of one name (filebrowser
+                # has two), and Backrest won't start on a repeated id.
+                for ns in $(rclone lsf --dirs-only "$remote" | tr -d / | sort -u); do
+                  for vol in $(rclone lsf --dirs-only "$remote/$ns" | tr -d / | sort -u); do
                     # Only restic repositories (a config file at the top).
                     rclone lsf "$remote/$ns/$vol" | grep -qx config || continue
                     repos="$repos${repos:+,}
