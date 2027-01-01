@@ -1,0 +1,110 @@
+# palantarr, at palantarr.kidd.network: one place to search, request and keep
+# a media library, made of plugins that each run as a pod here.
+#
+# Admins only for now: a new person sees and can download everything until
+# there are limits on who sees what (the age-restriction plugin). Then, for friends and
+# family: the dex-users Middleware below, and gethomepage.dev/instance.users.
+#
+# Behind the admins' Dex login (oauth2-proxy.yml), which names the user in
+# its X-Auth-Request-* headers; palantarr has no login of its own and trusts
+# them. So its NetworkPolicies stay on: only Traefik reaches the web app, and
+# only the web app and plugins the server.
+#
+# On the LAN, and on the internet through the Cloudflare tunnel, which ends
+# TLS.
+#
+# With the chart's own plugins only (the store, library, calendar, search),
+# and no access to the media volume or the other apps. Plugins are declared
+# here, not installed from the app: server.kubernetesInstaller stays off. In
+# the media namespace all the same, where the volume's claim is, so that
+# plugins can have it later without moving the database.
+#
+# Nothing in .env: secretBootstrap's PreSync Job makes its keys once, in this
+# namespace. They aren't backed up: on a rebuilt cluster plugins' saved
+# secrets (API keys) have to be entered again; the database is restored.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: palantarr
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: arda
+  source:
+    # 0.1.0's chart from Git, at the commit it was tested at, until the
+    # packaged one is published (ghcr.io/palantarr/charts). Keep the release
+    # name and namespace when switching, and the database stays.
+    repoURL: https://github.com/palantarr/palantarr
+    targetRevision: d429b038aa4193bc9142bfd72f8dd76f6d5993d0
+    path: deploy/helm/palantarr
+    helm:
+      releaseName: palantarr
+      valuesObject:
+        # The tested images: the digest decides, the tag shown is a label.
+        image:
+          digests:
+            palantarr-server: sha256:a03bb7f6fd0f35068bc64edf1c270e360319febab25d3990f61ee3ccad197e59
+            palantarr-web: sha256:e2c053673c8019b3a7dd180d725362c245ea0568a02ce2e356818d3b13eb0f77
+            palantarr-plugin-registry: sha256:ab29bacd252edbe4248b584cf81fb7d657d8b8599600c205d322fcecd871b142
+            palantarr-plugin-library: sha256:1844a2a6e159cd255ef42b895f9cebb5cfaadf2f4fab0753d6fb614061685a18
+            palantarr-plugin-calendar: sha256:70f6a0fbad9ce01ad95388da5ae3f2baee8d49152af24fc29de015bc9d33487a
+            palantarr-plugin-search: sha256:5aec232311f3ee4f38e73fcd093d472799177f58a59353439f6517133c12f1d5
+        server:
+          # LLDAP's admin, by email (ainur's dex/values.yaml).
+          admins: [admin@kidd.network]
+          persistence:
+            annotations:
+              argocd.argoproj.io/sync-options: Prune=false,Delete=false
+        ingress:
+          enabled: true
+          className: traefik
+          controller: traefik
+          host: palantarr.kidd.network
+          publicUrl: https://palantarr.kidd.network
+          annotations:
+            kidd.network/tunnel: "true"
+            # On the private Homepage (copied to ainur's by its
+            # arda-homepage CronJob).
+            gethomepage.dev/enabled: "true"
+            gethomepage.dev/instance: admin
+            gethomepage.dev/group: Media
+            gethomepage.dev/name: Palantarr
+            gethomepage.dev/description: Search, request and keep the library
+            gethomepage.dev/icon: mdi-eye-circle
+            gethomepage.dev/href: https://palantarr.kidd.network
+            gethomepage.dev/external: "true"
+        auth:
+          external:
+            traefikMiddlewares: [oauth2-proxy-dex@kubernetescrd]
+        networkPolicy:
+          ingressNamespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          ingressPodSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+          # Argo CD renders without the cluster, so the chart can't look up
+          # the API's address for the bootstrap Job: valinor-53.
+          kubernetesApi:
+            - ipBlock: { cidr: 192.168.1.53/32 }
+        secretBootstrap:
+          enabled: true
+  destination:
+    name: arda
+    namespace: media
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    # Keep retrying a failed sync: a fresh cluster has to come up on
+    # its own, and most failures are ordering (a CRD, webhook or
+    # Secret not there yet) that resolves itself.
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    automated:
+      prune: true
+      selfHeal: true
