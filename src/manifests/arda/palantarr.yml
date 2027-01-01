@@ -32,24 +32,14 @@ metadata:
 spec:
   project: arda
   source:
-    # 0.1.0's chart from Git, at the commit it was tested at, until the
-    # packaged one is published (ghcr.io/palantarr/charts). Keep the release
-    # name and namespace when switching, and the database stays.
-    repoURL: https://github.com/palantarr/palantarr
-    targetRevision: d429b038aa4193bc9142bfd72f8dd76f6d5993d0
-    path: deploy/helm/palantarr
+    # Names its images by digest. Changing the release name or namespace would
+    # leave the database behind.
+    repoURL: ghcr.io/palantarr/charts
+    chart: palantarr
+    targetRevision: 0.1.0
     helm:
       releaseName: palantarr
       valuesObject:
-        # The tested images: the digest decides, the tag shown is a label.
-        image:
-          digests:
-            palantarr-server: sha256:a03bb7f6fd0f35068bc64edf1c270e360319febab25d3990f61ee3ccad197e59
-            palantarr-web: sha256:e2c053673c8019b3a7dd180d725362c245ea0568a02ce2e356818d3b13eb0f77
-            palantarr-plugin-registry: sha256:ab29bacd252edbe4248b584cf81fb7d657d8b8599600c205d322fcecd871b142
-            palantarr-plugin-library: sha256:1844a2a6e159cd255ef42b895f9cebb5cfaadf2f4fab0753d6fb614061685a18
-            palantarr-plugin-calendar: sha256:70f6a0fbad9ce01ad95388da5ae3f2baee8d49152af24fc29de015bc9d33487a
-            palantarr-plugin-search: sha256:5aec232311f3ee4f38e73fcd093d472799177f58a59353439f6517133c12f1d5
         server:
           # LLDAP's admin, by email (ainur's dex/values.yaml).
           admins: [admin@kidd.network]
