@@ -1,0 +1,62 @@
+# The most memory that containers started inside CI jobs may use on each
+# worker: 6 GiB, all of them together.
+#
+# The limits in values.yaml don't reach them. A docker:dind service is
+# privileged, so it sees the machine's own cgroups, and dockerd puts its
+# containers (compose stacks, image builds) in /docker at the top, outside
+# the job's pod. Kubernetes neither counts nor limits that: it reached 11 GB
+# on valinor-56, left the workers with under 2 GB, and they stalled until
+# Longhorn's volumes failed and remounted read-only (2026-12-30, 2027-01-02:
+# Radarr, Plex, Jellyfin, qBittorrent and Minecraft). Past the cap, it's the
+# CI container that is killed.
+#
+# A cgroup's limit is lost when the machine restarts, so this makes the
+# cgroup before any job does and keeps setting it.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ci-docker-memory-cap
+  namespace: gitlab-runner
+  labels:
+    app: ci-docker-memory-cap
+spec:
+  selector:
+    matchLabels:
+      app: ci-docker-memory-cap
+  template:
+    metadata:
+      labels:
+        app: ci-docker-memory-cap
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 1
+      # Not on the control plane (its taint): no CI job runs there.
+      containers:
+        - name: cap
+          image: busybox:1.37.0
+          command:
+            - sh
+            - -c
+            - |
+              g=/host/cgroup/docker
+              while :; do
+                mkdir -p "$g" && echo 6442450944 > "$g/memory.max" || echo "couldn't set $g/memory.max"
+                sleep 30
+              done
+          readinessProbe:
+            exec:
+              command: [sh, -c, '[ "$(cat /host/cgroup/docker/memory.max)" = 6442450944 ]']
+            periodSeconds: 30
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: cgroup
+              mountPath: /host/cgroup
+          resources:
+            requests: { cpu: 5m, memory: 8Mi }
+            limits: { memory: 32Mi }
+      volumes:
+        - name: cgroup
+          hostPath:
+            path: /sys/fs/cgroup
+            type: Directory

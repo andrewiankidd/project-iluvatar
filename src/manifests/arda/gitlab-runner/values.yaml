@@ -37,8 +37,7 @@ runners:
   # QEMU for that on an ARM Mac.
   config: |
     [[runners]]
-      # More than one poll open at once, or a job waits out the last one.
-      request_concurrency = 2
+      request_concurrency = 1
       environment = [
         "DOCKER_HOST=tcp://docker:2376",
         "DOCKER_TLS_CERTDIR=/certs",
@@ -52,10 +51,10 @@ runners:
         poll_timeout = 1800
         # arda's machines have 16 GB each, with Minecraft and the rest on
         # them: a job reserves a little, may use a lot, and is the first
-        # thing evicted when memory runs out. dind gets the most: a compose
-        # stack (MySQL, an API, frontends, Cypress) runs inside it, so its
-        # memory is the stack's. Its requests are enough that the scheduler
-        # puts the job where it fits (2026-12-13: 8-9 GB free on valinor-54
+        # thing evicted when memory runs out. dind gets the most. What a job
+        # runs inside it (a compose stack: MySQL, an API, frontends, Cypress)
+        # isn't held by its limit but by docker-memory-cap.yaml. Its requests
+        # are enough that the scheduler puts the job where it fits (2026-12-13: 8-9 GB free on valinor-54
         # to 56, valinor-53 nearly full).
         cpu_request = "500m"
         memory_request = "1Gi"
@@ -113,13 +112,11 @@ runners:
           mount_path = "/etc/docker/daemon.json"
           sub_path = "daemon.json"
 
-# At most six jobs at a time. A ceiling, not a reservation: idle, only the
-# runner's own small pod runs, and each job gets a pod of its own for as long
-# as it runs. A job requests about 3 GB (build and dind) and may use 12;
-# arda had about 34 GB free across its four 16 GB machines (2026-11-23).
-# The scheduler puts each where its requests fit; six jobs all at their
-# limits at once would get some evicted.
-concurrent: 6
+# One job at a time (six until 2027-01-02): several at once took the workers'
+# memory and the apps' volumes with them. The rest wait their turn in GitLab.
+# What a job starts inside docker:dind is capped apart from its limits here:
+# docker-memory-cap.yaml.
+concurrent: 1
 
 # No liveness probe. The chart's runs `gitlab-runner verify` against
 # gitlab.com every minute, which spends gitlab.com's hourly limit on
