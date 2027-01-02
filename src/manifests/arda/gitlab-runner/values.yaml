@@ -53,14 +53,15 @@ runners:
         # them: a job reserves a little, may use a lot, and is the first
         # thing evicted when memory runs out. dind gets the most. What a job
         # runs inside it (a compose stack: MySQL, an API, frontends, Cypress)
-        # isn't held by its limit but by docker-memory-cap.yaml. Its requests
-        # are enough that the scheduler puts the job where it fits (2026-12-13: 8-9 GB free on valinor-54
-        # to 56, valinor-53 nearly full).
+        # isn't held by its limit but by docker-memory-cap.yaml, and dind
+        # reserves that cap in full: the scheduler can't see what runs inside,
+        # so this is what puts the job on a worker with the room, or makes it
+        # wait (poll_timeout) when none has it.
         cpu_request = "500m"
         memory_request = "1Gi"
         memory_limit = "4Gi"
         service_cpu_request = "1"
-        service_memory_request = "2Gi"
+        service_memory_request = "8Gi"
         service_memory_limit = "8Gi"
         helper_memory_request = "64Mi"
         helper_memory_limit = "256Mi"

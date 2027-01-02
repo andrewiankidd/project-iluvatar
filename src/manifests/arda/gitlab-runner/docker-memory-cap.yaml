@@ -1,5 +1,9 @@
 # The most memory that containers started inside CI jobs may use on each
-# worker: 6 GiB, all of them together.
+# worker: 8 GiB, all of them together. A job with a service reserves as much
+# (service_memory_request in values.yaml), so it only starts on a worker with
+# that much unreserved: change the two together. 6 GiB was too little for
+# kibook-dashboard's e2e jobs, whose `ng build` takes about 5 beside the stack
+# it tests (killed 2027-01-02).
 #
 # The limits in values.yaml don't reach them. A docker:dind service is
 # privileged, so it sees the machine's own cgroups, and dockerd puts its
@@ -40,12 +44,12 @@ spec:
             - |
               g=/host/cgroup/docker
               while :; do
-                mkdir -p "$g" && echo 6442450944 > "$g/memory.max" || echo "couldn't set $g/memory.max"
+                mkdir -p "$g" && echo 8589934592 > "$g/memory.max" || echo "couldn't set $g/memory.max"
                 sleep 30
               done
           readinessProbe:
             exec:
-              command: [sh, -c, '[ "$(cat /host/cgroup/docker/memory.max)" = 6442450944 ]']
+              command: [sh, -c, '[ "$(cat /host/cgroup/docker/memory.max)" = 8589934592 ]']
             periodSeconds: 30
           securityContext:
             privileged: true

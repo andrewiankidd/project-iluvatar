@@ -144,7 +144,7 @@ Considered and set aside:
 
 ### CI runner (built 2026-11-19)
 
-- `src/manifests/arda/gitlab-runner.yml`: the official chart, Kubernetes executor, `concurrent: 1` since 2027-01-02 (six before, which starved the workers' memory and failed the apps' volumes; containers inside docker:dind escape the job's limits, so `gitlab-runner/docker-memory-cap.yaml` holds them to 6 GiB a worker), registered with the Multipass VM runner's own `glrt-` token (`ARDA_GITLAB_RUNNER_TOKEN`). One runner in GitLab, two managers, so retiring the VM is switching it off; its repo needs nothing else.
+- `src/manifests/arda/gitlab-runner.yml`: the official chart, Kubernetes executor, `concurrent: 1` since 2027-01-02 (six before, which starved the workers' memory and failed the apps' volumes; containers inside docker:dind escape the job's limits, so `gitlab-runner/docker-memory-cap.yaml` holds them to 8 GiB a worker, which a docker:dind job also reserves), registered with the Multipass VM runner's own `glrt-` token (`ARDA_GITLAB_RUNNER_TOKEN`). One runner in GitLab, two managers, so retiring the VM is switching it off; its repo needs nothing else.
 - **Retire the VM** once a real pipeline has run on arda: until then, jobs go to whichever manager asks first.
 - **Trade-off**: privileged `docker:dind` job pods, kept because every pipeline already uses it. A job is root on valinor-53, next to the games, and runs whatever any project holding the token pushes. Rootless BuildKit (or `docker buildx` with a remote rootless buildkitd in the namespace) would end that, at the cost of rewriting each pipeline's build steps.
 - **No build cache**: each job's image layers are an emptyDir, gone when it ends. The chart can use an S3 cache; an R2 bucket would do.
