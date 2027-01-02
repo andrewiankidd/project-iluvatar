@@ -1,0 +1,51 @@
+# The ROMs: an SMB share on the LAN, as a guest, read-only at every level (the
+# mount, the volume, the claim and the pod). They are someone's own files:
+# nothing here may write there.
+#
+# Its address isn't here: roms.media.svc is a headless Service that ainur's
+# arda-bootstrap Job makes from ARDA_ROMS_HOST (.env). Unset, or with the
+# share away, only the games plugin waits. nolease: the share is changed from
+# elsewhere. soft: a share that goes away gives errors, not hung processes.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: palantarr-roms
+spec:
+  capacity:
+    storage: 1Gi   # required, and means nothing for a share
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: media
+    name: palantarr-roms
+  mountOptions:
+    - ro
+    - guest
+    - vers=3.1.1
+    - nolease
+    - nocase
+    - soft
+    - uid=1000
+    - gid=1000
+  csi:
+    driver: smb.csi.k8s.io
+    readOnly: true
+    volumeHandle: palantarr-roms
+    volumeAttributes:
+      source: //roms.media.svc.cluster.local/roms
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: palantarr-roms
+  annotations:
+    # Not ours to back up (../kyverno-policies/volsync.yaml).
+    kidd.network/backup: "false"
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: palantarr-roms
+  resources:
+    requests:
+      storage: 1Gi

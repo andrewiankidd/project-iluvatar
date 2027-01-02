@@ -1,0 +1,61 @@
+# palantarr's games plugin, in a release of its own: its library is a share on
+# the LAN (palantarr-games/roms.yaml) that isn't always there, and only this
+# waits for it. The rest is palantarr.yml, whose release gives it its token.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: palantarr-games
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: arda
+  sources:
+    - repoURL: ghcr.io/palantarr/charts
+      chart: palantarr-plugin
+      targetRevision: 0.1.0
+      helm:
+        releaseName: palantarr-games
+        valuesObject:
+          image:
+            repository: ghcr.io/palantarr/images/palantarr-plugin-palantarr-games
+          serverUrl: http://palantarr-server:8081
+          pluginToken:
+            existingSecret: palantarr-plugin-tokens
+            key: palantarr-games
+          env:
+            - name: PALANTARR_GAMES_LIBRARY_ROOT
+              value: /roms
+            # Else the first scan reads every file whole, over the network.
+            - name: PALANTARR_GAMES_WHOLE_FILES
+              value: "false"
+          resources:
+            limits: { memory: 512Mi }
+          mediaStorage:
+            enabled: true
+            existingClaim: palantarr-roms
+            mountPath: /roms
+            readOnly: true
+            runAsUser: 1000
+            runAsGroup: 1000
+    - repoURL: https://github.com/andrewiankidd/project-iluvatar.git
+      targetRevision: main
+      path: src/manifests/arda/palantarr-games
+  destination:
+    name: arda
+    namespace: media
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    # Keep retrying a failed sync: a fresh cluster has to come up on
+    # its own, and most failures are ordering (a CRD, webhook or
+    # Secret not there yet) that resolves itself.
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    automated:
+      prune: true
+      selfHeal: true

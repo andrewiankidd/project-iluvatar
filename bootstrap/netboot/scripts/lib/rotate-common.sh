@@ -287,6 +287,7 @@ var_summary() {
     ARDA_GITLAB_RUNNER_TOKEN) echo "GitLab CI runner auth token glrt-... (arda gitlab-runner)" ;;
     ARDA_GITLAB_KVM_RUNNER_TOKEN) echo "GitLab kvm runner auth token glrt-... (arda gitlab-runner-kvm)" ;;
     ARDA_DOCKERHUB_USER|ARDA_DOCKERHUB_TOKEN) echo "Docker Hub login for the pull-through cache (arda docker-hub-cache)" ;;
+    ARDA_ROMS_HOST) echo "LAN address of palantarr's ROM share (arda media/palantarr-games)" ;;
     ARDA_OBSIDIAN_PASSWORD) echo "Obsidian LiveSync CouchDB admin password (arda obsidian/couchdb; update clients too)" ;;
     ARDA_HOMEASSISTANT_PASSWORD) echo "Home Assistant 'admin' owner password (requires in-pod hass auth change_password)" ;;
     ARDA_HOMEASSISTANT_LATITUDE) echo "Home Assistant latitude (updated by homeassistant-setup CronJob)" ;;

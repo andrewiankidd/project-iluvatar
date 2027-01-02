@@ -1,0 +1,53 @@
+# Mounts SMB shares on arda's nodes, for volumes written out by hand
+# (palantarr-games/roms.yaml). Only its node part: nothing here makes volumes
+# on demand, so its controller isn't run, and pods can't mount a share of
+# their own choosing (no inline volumes).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: csi-driver-smb
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: arda
+  source:
+    repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/master/charts
+    chart: csi-driver-smb
+    targetRevision: 1.20.4
+    helm:
+      releaseName: csi-driver-smb
+      valuesObject:
+        controller:
+          replicas: 0
+        linux:
+          # Not on the control plane: nothing that mounts a share runs there.
+          tolerations: []
+        windows:
+          enabled: false
+        feature:
+          enableInlineVolume: false
+          # Asking a share that's away for its free space only hangs.
+          enableGetVolumeStats: false
+  destination:
+    name: arda
+    namespace: csi-driver-smb
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    # It mounts on the node, which Talos's baseline Pod Security refuses.
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: privileged
+    # Keep retrying a failed sync: a fresh cluster has to come up on
+    # its own, and most failures are ordering (a CRD, webhook or
+    # Secret not there yet) that resolves itself.
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    automated:
+      prune: true
+      selfHeal: true

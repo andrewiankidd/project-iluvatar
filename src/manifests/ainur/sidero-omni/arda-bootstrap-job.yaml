@@ -238,6 +238,34 @@ spec:
                 put kube-system crowdsec-bouncer-key \
                   --from-literal=bouncer-key="$cs_bouncer"
               fi
+              # Where palantarr's ROM share is (src/manifests/arda/palantarr-games),
+              # as roms.media.svc: a LAN address, kept out of Git. The mount
+              # looks the name up, so a new address needs only this.
+              if [ -n "${ARDA_ROMS_HOST:-}" ]; then
+                kubectl create namespace media --dry-run=client -o yaml | kubectl apply -f -
+                kubectl apply -f - <<EOF
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: roms
+                namespace: media
+              spec:
+                clusterIP: None
+                ports: [{ name: smb, port: 445 }]
+              ---
+              apiVersion: discovery.k8s.io/v1
+              kind: EndpointSlice
+              metadata:
+                name: roms
+                namespace: media
+                labels:
+                  kubernetes.io/service-name: roms
+              addressType: IPv4
+              ports: [{ name: smb, port: 445, protocol: TCP }]
+              endpoints:
+                - addresses: ["$ARDA_ROMS_HOST"]
+              EOF
+              fi
               # qBittorrent's VPN (src/manifests/arda/media/qbittorrent.yaml):
               # a Mullvad WireGuard key and its address. Without them
               # qBittorrent never starts.

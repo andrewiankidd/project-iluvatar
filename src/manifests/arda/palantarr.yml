@@ -13,11 +13,13 @@
 # On the LAN, and on the internet through the Cloudflare tunnel, which ends
 # TLS.
 #
-# With the chart's own plugins only (the store, library, calendar, search),
-# and no access to the media volume or the other apps. Plugins are declared
-# here, not installed from the app: server.kubernetesInstaller stays off. In
-# the media namespace all the same, where the volume's claim is, so that
-# plugins can have it later without moving the database.
+# Plugins are declared here, not installed from the app
+# (server.kubernetesInstaller stays off): films and TV from the media volume,
+# and games from a share on the LAN, which are a release of their own
+# (palantarr-games.yml) so that the share being away stops nothing else. In
+# the media namespace, where the volume's claim is. It has that volume
+# read-only: it can list and play the library, and not rename, replace or
+# delete anything. No access to the other apps' APIs.
 #
 # Nothing in .env: secretBootstrap's PreSync Job makes its keys once, in this
 # namespace. They aren't backed up: on a rebuilt cluster plugins' saved
@@ -46,6 +48,28 @@ spec:
           persistence:
             annotations:
               argocd.argoproj.io/sync-options: Prune=false,Delete=false
+        plugins:
+          run:
+            - registry
+            - palantarr-movies
+            - palantarr-tv
+            - palantarr-player
+            - emulatorjs-integration
+          # Gets its token from this release, in palantarr-plugin-tokens.
+          external: [palantarr-games]
+          # No DOWNLOADS_ROOT: nothing looks at /data/torrents.
+          env:
+            palantarr-movies:
+              PALANTARR_MOVIES_LIBRARY_ROOT: /data/media/movies
+            palantarr-tv:
+              PALANTARR_TV_LIBRARY_ROOT: /data/media/tv
+          media:
+            plugins: [palantarr-movies, palantarr-tv]
+            existingClaim: media
+            mountPath: /data   # as in every media app, so paths match
+            readOnly: true
+            runAsUser: 1000
+            runAsGroup: 1000
         ingress:
           enabled: true
           className: traefik
