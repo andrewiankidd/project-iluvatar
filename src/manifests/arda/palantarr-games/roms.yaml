@@ -21,7 +21,10 @@ spec:
     name: palantarr-roms
   mountOptions:
     - ro
-    - guest
+    # Windows' Guest, which has no password. Plain `guest` signs in with no
+    # name at all, which Windows refuses.
+    - username=guest
+    - password=
     - vers=3.1.1
     - nolease
     - nocase
