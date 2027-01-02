@@ -6,6 +6,17 @@
 # arda-bootstrap Job makes from ARDA_ROMS_HOST (.env). Unset, or with the
 # share away, only the games plugin waits. nolease: the share is changed from
 # elsewhere. soft: a share that goes away gives errors, not hung processes.
+# Windows' Guest, which has no password, so there is nothing secret here; the
+# driver takes a name only from a Secret. The `guest` mount option won't do: it
+# signs in with no name at all, which Windows refuses.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: palantarr-roms-guest
+stringData:
+  username: guest
+  password: ""
+---
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -21,10 +32,6 @@ spec:
     name: palantarr-roms
   mountOptions:
     - ro
-    # Windows' Guest, which has no password. Plain `guest` signs in with no
-    # name at all, which Windows refuses.
-    - username=guest
-    - password=
     - vers=3.1.1
     - nolease
     - nocase
@@ -35,6 +42,9 @@ spec:
     driver: smb.csi.k8s.io
     readOnly: true
     volumeHandle: palantarr-roms
+    nodeStageSecretRef:
+      namespace: media
+      name: palantarr-roms-guest
     volumeAttributes:
       source: //roms.media.svc.cluster.local/roms
 ---
