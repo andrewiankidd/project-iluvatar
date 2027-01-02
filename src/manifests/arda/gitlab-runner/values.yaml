@@ -48,7 +48,10 @@ runners:
         namespace = "{{ .Release.Namespace }}"
         image = "alpine:latest"
         privileged = true
-        poll_timeout = 1800
+        # A day: a job waits for a worker with the room rather than failing.
+        # GitLab's own job timeout (an hour unless the project or job sets
+        # it) counts the wait too, and can still end it sooner.
+        poll_timeout = 86400
         # arda's machines have 16 GB each, with Minecraft and the rest on
         # them: a job reserves a little, may use a lot, and is the first
         # thing evicted when memory runs out. dind gets the most. What a job
