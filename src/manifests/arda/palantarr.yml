@@ -21,9 +21,12 @@
 # read-only: it can list and play the library, and not rename, replace or
 # delete anything. No access to the other apps' APIs.
 #
-# Nothing in .env: secretBootstrap's PreSync Job makes its keys once, in this
+# The catalogues' API keys (TMDB, IGDB) are the palantarr-catalogues Secret,
+# from ARDA_PALANTARR_* in the bootstrap VM's .env
+# (src/manifests/ainur/sidero-omni/arda-bootstrap-job.yaml). palantarr's own
+# keys aren't: secretBootstrap's PreSync Job makes them once, in this
 # namespace. They aren't backed up: on a rebuilt cluster plugins' saved
-# secrets (API keys) have to be entered again; the database is restored.
+# secrets (API keys typed into the app) have to be entered again; the database is restored.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -55,6 +58,8 @@ spec:
             - palantarr-tv
             - palantarr-player
             - emulatorjs-integration
+            - tmdb-integration
+            - igdb-integration
           # Gets its token from this release, in palantarr-plugin-tokens.
           external: [palantarr-games]
           # No DOWNLOADS_ROOT: nothing looks at /data/torrents.
@@ -63,6 +68,18 @@ spec:
               PALANTARR_MOVIES_LIBRARY_ROOT: /data/media/movies
             palantarr-tv:
               PALANTARR_TV_LIBRARY_ROOT: /data/media/tv
+            # Optional, so that each starts without its key.
+            tmdb-integration:
+              PALANTARR_TMDB_INTEGRATION_API_TOKEN:
+                valueFrom:
+                  secretKeyRef: { name: palantarr-catalogues, key: tmdb-token, optional: true }
+            igdb-integration:
+              PALANTARR_IGDB_INTEGRATION_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef: { name: palantarr-catalogues, key: igdb-client-id, optional: true }
+              PALANTARR_IGDB_INTEGRATION_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef: { name: palantarr-catalogues, key: igdb-client-secret, optional: true }
           media:
             plugins: [palantarr-movies, palantarr-tv]
             existingClaim: media

@@ -266,6 +266,17 @@ spec:
                 - addresses: ["$ARDA_ROMS_HOST"]
               EOF
               fi
+              # palantarr's catalogues (src/manifests/arda/palantarr.yml): TMDB
+              # for films and TV, IGDB for games. Each plugin starts without
+              # its key and finds nothing.
+              set --
+              [ -z "${ARDA_PALANTARR_TMDB_TOKEN:-}" ] ||
+                set -- "$@" --from-literal=tmdb-token="$ARDA_PALANTARR_TMDB_TOKEN"
+              if [ -n "${ARDA_PALANTARR_IGDB_CLIENT_ID:-}" ] && [ -n "${ARDA_PALANTARR_IGDB_CLIENT_SECRET:-}" ]; then
+                set -- "$@" --from-literal=igdb-client-id="$ARDA_PALANTARR_IGDB_CLIENT_ID" \
+                  --from-literal=igdb-client-secret="$ARDA_PALANTARR_IGDB_CLIENT_SECRET"
+              fi
+              [ $# = 0 ] || put media palantarr-catalogues "$@"
               # qBittorrent's VPN (src/manifests/arda/media/qbittorrent.yaml):
               # a Mullvad WireGuard key and its address. Without them
               # qBittorrent never starts.
