@@ -410,7 +410,7 @@ fi
 
 # Build temporary arda kubeconfig from ainur's argocd/cluster-arda Secret
 if k3s kubectl -n argocd get secret cluster-arda >/dev/null 2>&1; then
-  k3s kubectl -n argocd get secret cluster-arda -o json | python3 - "\$ARDA_KC" <<'PY'
+  k3s kubectl -n argocd get secret cluster-arda -o json | python3 /dev/fd/3 "\$ARDA_KC" 3<<'PY'
 import base64, json, sys
 sec = json.load(sys.stdin)
 data = sec.get("data") or {}
@@ -454,7 +454,7 @@ echo "[ainur] ==> Triggering arda-bootstrap Job to push Secrets to arda..."
 if k3s kubectl -n ainur-sidero-omni get job arda-bootstrap >/dev/null 2>&1; then
   # Clone the existing Job spec (stripping generated controller fields) into a fresh one-shot run
   JOB_NAME="arda-bootstrap-sync-$(date +%s)"
-  k3s kubectl -n ainur-sidero-omni get job arda-bootstrap -o json | python3 - "$JOB_NAME" <<'PY' | k3s kubectl apply -f -
+  k3s kubectl -n ainur-sidero-omni get job arda-bootstrap -o json | python3 /dev/fd/3 "$JOB_NAME" 3<<'PY' | k3s kubectl apply -f -
 import json, sys
 j = json.load(sys.stdin)
 j["metadata"] = {"name": sys.argv[1], "namespace": "ainur-sidero-omni"}
